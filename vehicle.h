@@ -6,23 +6,39 @@
 #include <libsumo/libsumo.h>
 #include <simcpp20/simcpp20.hpp>
 #include <spdlog/spdlog.h>
+#include <memory>
 
 using namespace simcpp20;
-using std::string, spdlog::error, spdlog::info;
+using arma::vec;
 
-struct Vehicle {
-    std::string id = "";
-    arma::vec pos = {0.0, 0.0};
-    Vehicle(const string& id_): id(id_) {}
+struct Vehicle : public std::enable_shared_from_this<Vehicle> {
+    std::string id;
+    bool active = true;
+    vec curr_pos = {0.0, 0.0, 1.5};
+
+    Vehicle(const std::string& id_) : id(id_) {}
+
     process<> run(simulation<>& sim) {
-        while (true) {
+        auto self = shared_from_this();
+        while (active) {
             try {
-                auto current_pos = libsumo::Vehicle::getPosition(id);
+                auto pos = libsumo::Vehicle::getPosition(id);
+                curr_pos(0) = pos.x;
+                curr_pos(1) = pos.y;
+                
+                if (static_cast<int>(sim.now()) % 10 == 0) {
+                    spdlog::debug("Vehicle {}: pos = ({:.2f}, {:.2f})", id, curr_pos(0), curr_pos(1));
+                }
             } catch (...) {
-                error("Vehicle {} not found", id);
+                active = false;
+                break;
             }
             co_await sim.timeout(libsumo::Simulation::getDeltaT());
         }
+    }
+
+    vec get_pos() const {
+        return curr_pos;
     }
 };
 
