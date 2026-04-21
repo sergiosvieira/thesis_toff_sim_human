@@ -1,0 +1,9 @@
+[submodule "lib/simcpp20"]
+	path = lib/simcpp20
+	url = https://github.com/fschuetz04/simcpp20.git
+[submodule "lib/spdlog"]
+	path = lib/spdlog
+	url = https://github.com/gabime/spdlog.git
+[submodule "lib/argparse"]
+	path = lib/argparse
+	url = https://github.com/p-ranav/argparse.git
