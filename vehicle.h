@@ -14,7 +14,6 @@ using arma::vec;
 struct Vehicle : public std::enable_shared_from_this<Vehicle> {
     std::string id;
     bool active = true;
-    vec curr_pos = {0.0, 0.0, 1.5};
 
     Vehicle(const std::string& id_) : id(id_) {}
 
@@ -40,6 +39,8 @@ struct Vehicle : public std::enable_shared_from_this<Vehicle> {
     vec get_pos() const {
         return curr_pos;
     }
+protected:
+    vec curr_pos = {0.0, 0.0, 1.5};
 };
 
 #endif // VEHICLE_H

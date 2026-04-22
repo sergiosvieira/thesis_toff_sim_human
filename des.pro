@@ -24,4 +24,5 @@ SOURCES += \
         main.cpp
 
 HEADERS += \
+    propagation-model.h \
     vehicle.h

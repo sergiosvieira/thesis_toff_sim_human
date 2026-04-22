@@ -3,10 +3,11 @@
 #include <spdlog/spdlog.h>
 #include <simcpp20/simcpp20.hpp>
 #include <argparse/argparse.hpp>
-#include <map>
+#include <unordered_map>
 #include <memory>
 
 #include "vehicle.h"
+#include "propagation-model.h"
 
 using namespace simcpp20;
 
@@ -22,7 +23,7 @@ process<> sumo_step_process(simulation<>& sim, double begin_time) {
 
 // Monitora a entrada e saída de veículos
 process<> vehicle_monitor(simulation<>& sim, double begin_time) {
-    std::map<std::string, std::shared_ptr<Vehicle>> active_vehicles;
+    std::unordered_map<std::string, std::shared_ptr<Vehicle>> active_vehicles;
     double dt = libsumo::Simulation::getDeltaT();
 
     while (libsumo::Simulation::getMinExpectedNumber() > 0) {
@@ -49,12 +50,9 @@ process<> vehicle_monitor(simulation<>& sim, double begin_time) {
     }
 }
 
-int main(int argc, char* argv[]) {
-    spdlog::set_pattern("[%^%l%$] %v");
-    argparse::ArgumentParser parser("des");
-    
+void configure_parser(argparse::ArgumentParser& parser) {
     parser.add_argument("--sumo-cfg").required();
-    
+
     parser.add_argument("--begin")
         .help("Start time of the simulation")
         .default_value(0.0)
@@ -64,7 +62,12 @@ int main(int argc, char* argv[]) {
         .help("End time of the simulation")
         .default_value(1000.0)
         .scan<'g', double>();
+}
 
+int main(int argc, char* argv[]) {
+    spdlog::set_pattern("[%^%l%$] %v");
+    argparse::ArgumentParser parser("des");
+    configure_parser(parser);
     try {
         parser.parse_args(argc, argv);
     } catch (const std::runtime_error& err) {
