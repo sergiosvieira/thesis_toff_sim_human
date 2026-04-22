@@ -25,4 +25,6 @@ SOURCES += \
 
 HEADERS += \
     propagation-model.h \
-    vehicle.h
+    vehicle.h \
+    network_5g_nr.h \
+    sidelink_nr.h

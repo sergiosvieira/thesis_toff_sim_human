@@ -8,8 +8,11 @@
 
 #include "vehicle.h"
 #include "propagation-model.h"
+#include "sidelink_nr.h"
+#include "network_5g_nr.h"
 
 using namespace simcpp20;
+using namespace wireless;
 
 // Avança o SUMO em sincronia com o simcpp20
 process<> sumo_step_process(simulation<>& sim, double begin_time) {
@@ -21,8 +24,8 @@ process<> sumo_step_process(simulation<>& sim, double begin_time) {
     spdlog::info("No more vehicles. Final SUMO time: {:.2f}", libsumo::Simulation::getTime());
 }
 
-// Monitora a entrada e saída de veículos
-process<> vehicle_monitor(simulation<>& sim, double begin_time) {
+// Monitora a entrada e saída de veículos e gerencia os canais de rádio
+process<> vehicle_monitor(simulation<>& sim, std::shared_ptr<SidelinkChannel> sl_channel) {
     std::unordered_map<std::string, std::shared_ptr<Vehicle>> active_vehicles;
     double dt = libsumo::Simulation::getDeltaT();
 
@@ -33,6 +36,7 @@ process<> vehicle_monitor(simulation<>& sim, double begin_time) {
             for (const auto& id : libsumo::Simulation::getDepartedIDList()) {
                 auto v = std::make_shared<Vehicle>(id);
                 active_vehicles[id] = v;
+                sl_channel->vehicles.push_back(v);
                 v->run(sim);
                 spdlog::info("[{:.2f}] Vehicle {} departed", current_sumo_time, id);
             }
@@ -41,6 +45,7 @@ process<> vehicle_monitor(simulation<>& sim, double begin_time) {
                 if (active_vehicles.count(id)) {
                     active_vehicles[id]->active = false;
                     active_vehicles.erase(id);
+                    // Limpeza periódica do canal (opcional, simplificado aqui)
                     spdlog::info("[{:.2f}] Vehicle {} arrived", current_sumo_time, id);
                 }
             }
@@ -52,22 +57,15 @@ process<> vehicle_monitor(simulation<>& sim, double begin_time) {
 
 void configure_parser(argparse::ArgumentParser& parser) {
     parser.add_argument("--sumo-cfg").required();
-
-    parser.add_argument("--begin")
-        .help("Start time of the simulation")
-        .default_value(0.0)
-        .scan<'g', double>();
-
-    parser.add_argument("--end")
-        .help("End time of the simulation")
-        .default_value(1000.0)
-        .scan<'g', double>();
+    parser.add_argument("--begin").default_value(0.0).scan<'g', double>();
+    parser.add_argument("--end").default_value(100.0).scan<'g', double>();
 }
 
 int main(int argc, char* argv[]) {
     spdlog::set_pattern("[%^%l%$] %v");
     argparse::ArgumentParser parser("des");
     configure_parser(parser);
+    
     try {
         parser.parse_args(argc, argv);
     } catch (const std::runtime_error& err) {
@@ -79,20 +77,19 @@ int main(int argc, char* argv[]) {
     double end_time = parser.get<double>("--end");
 
     try {
-        // Inicializa o SUMO com o tempo de início desejado
-        libsumo::Simulation::load({
-            "-c", parser.get<std::string>("--sumo-cfg"),
-            "-b", std::to_string(begin_time)
-        });
+        libsumo::Simulation::load({"-c", parser.get<std::string>("--sumo-cfg"), "-b", std::to_string(begin_time)});
         
         simulation<> sim;
-        sumo_step_process(sim, begin_time);
-        vehicle_monitor(sim, begin_time);
-
-        spdlog::info("Starting simulation from {:.2f} to {:.2f}...", begin_time, end_time);
         
-        // No simcpp20, o tempo sempre começa em 0.0, 
-        // então rodamos por (end - begin) segundos.
+        // Inicialização Modular dos Canais de Rádio
+        auto sl_channel = std::make_shared<SidelinkChannel>(sim);
+        auto v2i_channel = std::make_shared<V2IChannel>(sim);
+
+        sumo_step_process(sim, begin_time);
+        vehicle_monitor(sim, sl_channel);
+
+        spdlog::info("Starting 5G-NR V2X Simulation (Style: Yan 2024 / pysim5g)...");
+        
         if (end_time > begin_time) {
             sim.run_until(end_time - begin_time);
         }

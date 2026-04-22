@@ -18,16 +18,12 @@ struct Vehicle : public std::enable_shared_from_this<Vehicle> {
     Vehicle(const std::string& id_) : id(id_) {}
 
     process<> run(simulation<>& sim) {
-        auto self = shared_from_this();
         while (active) {
             try {
                 auto pos = libsumo::Vehicle::getPosition(id);
                 curr_pos(0) = pos.x;
                 curr_pos(1) = pos.y;
-                
-                if (static_cast<int>(sim.now()) % 10 == 0) {
-                    spdlog::debug("Vehicle {}: pos = ({:.2f}, {:.2f})", id, curr_pos(0), curr_pos(1));
-                }
+                // curr_pos(2) mantido em 1.5m (antena)
             } catch (...) {
                 active = false;
                 break;
@@ -39,6 +35,12 @@ struct Vehicle : public std::enable_shared_from_this<Vehicle> {
     vec get_pos() const {
         return curr_pos;
     }
+
+    // Método modular para recepção de rádio
+    void rx_packet(const std::string& sender_id) { (void)sender_id;
+        // spdlog::debug("V{} received packet from V{}", id, sender_id);
+    }
+
 protected:
     vec curr_pos = {0.0, 0.0, 1.5};
 };
